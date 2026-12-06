@@ -74,3 +74,13 @@ label.check{display:flex;gap:8px;align-items:center;color:var(--fg)}
 .person .avatar{border:3px solid #fff;box-shadow:0 1px 6px #0006}
 .person .tag{background:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:600;box-shadow:0 1px 4px #0004;margin-top:2px;white-space:nowrap}
 .person.old{opacity:.55}
+
+#trail{position:absolute;z-index:9;background:var(--bg);box-shadow:0 -2px 14px #0003;padding:14px 16px calc(14px + env(safe-area-inset-bottom));overflow:auto;left:0;right:0;bottom:0;max-height:46vh;border-radius:16px 16px 0 0}
+@media(min-width:700px){#trail{left:auto;right:10px;bottom:10px;width:400px;border-radius:14px}}
+#trail h2{margin:0 28px 0 0;font-size:18px}
+#trail-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+#trip-list{list-style:none;margin:6px 0 0;padding:0}
+#trip-list li{padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+#trip-list li.on{background:#eef5f2}
+#trip-list small{display:block;color:var(--mut)}
+.pin{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 1px 5px #0006}

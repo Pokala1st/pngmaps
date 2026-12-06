@@ -75,8 +75,9 @@
 <div id="consent" hidden>
   <div class="card">
     <h1>Share your location?</h1>
-    <p>While this app is open, your live location will be visible to everyone who is signed in to PNG Maps, including the administrator.</p>
-    <p>You can switch sharing off at any time from the 👤 menu. When off, your location is removed.</p>
+    <p>While sharing is on, everyone signed in to PNG Maps can see where you are right now.</p>
+    <p>Your route (the places you travel) is also saved so the administrator can see where you went. You can see it too, and you can delete it any time.</p>
+    <p>You can switch sharing off whenever you like from the 👤 menu.</p>
     <button id="consent-yes" class="primary">Share my location</button>
     <button id="consent-no" class="link">Not now</button>
   </div>
@@ -91,8 +92,10 @@
   <h3>People sharing now</h3>
   <ul id="people-list"></ul>
   <p id="people-empty" class="mut">No one else is sharing right now.</p>
+  <button id="btn-delhist" class="link">Delete my saved route history</button>
   <div class="row">
     <button id="btn-admin" hidden>Manage users</button>
+    <button id="btn-mytrips">My routes</button>
     <button id="btn-logout">Sign out</button>
   </div>
 </div>
@@ -111,6 +114,15 @@
   </form>
   <h3>Users</h3>
   <ul id="user-list"></ul>
+</div>
+
+
+<div id="trail" hidden>
+  <button id="trail-close" aria-label="Close">×</button>
+  <h2 id="trail-title">Routes</h2>
+  <label>Day<input id="trail-date" type="date"></label>
+  <p id="trail-status" class="mut"></p>
+  <ul id="trip-list"></ul>
 </div>
 
 <button id="btn-install" hidden>Install app</button>
