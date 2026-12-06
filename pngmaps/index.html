@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b6b4f">
+<title>PNG Maps</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div id="top">
+  <div class="searchbox">
+    <input id="q" type="search" autocomplete="off" placeholder="Search places in Papua New Guinea" aria-label="Search places">
+    <button id="btn-saved" title="Saved places" aria-label="Saved places">★</button>
+    <button id="btn-account" title="Account and people" aria-label="Account and people">👤</button>
+  </div>
+  <ul id="results" hidden></ul>
+</div>
+
+<div id="offline" hidden>You are offline. Cached map areas still work.</div>
+
+<div id="sheet" hidden>
+  <button id="sheet-close" aria-label="Close">×</button>
+  <h2 id="sheet-title"></h2>
+  <p id="sheet-sub"></p>
+  <div id="sheet-actions">
+    <button id="btn-dir" class="primary">Directions</button>
+    <button id="btn-save">☆ Save</button>
+    <button id="btn-share">Share</button>
+  </div>
+  <div id="route-info" hidden>
+    <div id="route-summary"></div>
+    <ol id="route-steps"></ol>
+    <button id="btn-clear-route">Clear route</button>
+  </div>
+</div>
+
+<div id="saved-panel" hidden>
+  <button id="saved-close" aria-label="Close">×</button>
+  <h2>Saved places</h2>
+  <ul id="saved-list"></ul>
+  <p id="saved-empty">Nothing saved yet. Tap a place, then Save.</p>
+</div>
+
+
+<div id="auth" hidden>
+  <form id="login-form" class="card" autocomplete="on">
+    <h1>PNG Maps</h1>
+    <p class="mut">Sign in with the username and password from your administrator.</p>
+    <label>Username<input id="l-user" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></label>
+    <label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
+    <p id="login-err" class="err" role="alert"></p>
+    <button class="primary" type="submit">Sign in</button>
+    <button type="button" id="show-setup" class="link" hidden>First-time setup (administrator)</button>
+  </form>
+  <form id="setup-form" class="card" autocomplete="off" hidden>
+    <h1>First-time setup</h1>
+    <p class="mut">Create the administrator account. You need the one-time setup code.</p>
+    <label>Setup code<input id="s-code" autocapitalize="characters" autocorrect="off" spellcheck="false" required></label>
+    <label>Admin username<input id="s-user" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+    <label>Your name<input id="s-name" required></label>
+    <label>Password (8 or more characters)<input id="s-pass" type="password" autocomplete="new-password" minlength="8" required></label>
+    <p id="setup-err" class="err" role="alert"></p>
+    <button class="primary" type="submit">Create administrator</button>
+    <button type="button" id="back-login" class="link">Back to sign in</button>
+  </form>
+</div>
+
+<div id="consent" hidden>
+  <div class="card">
+    <h1>Share your location?</h1>
+    <p>While this app is open, your live location will be visible to everyone who is signed in to PNG Maps, including the administrator.</p>
+    <p>You can switch sharing off at any time from the 👤 menu. When off, your location is removed.</p>
+    <button id="consent-yes" class="primary">Share my location</button>
+    <button id="consent-no" class="link">Not now</button>
+  </div>
+</div>
+
+<div id="account" hidden>
+  <button id="account-close" aria-label="Close">×</button>
+  <h2 id="acc-name"></h2>
+  <p id="acc-role" class="mut"></p>
+  <label class="switch"><input type="checkbox" id="share-toggle"> <span>Share my location</span></label>
+  <p id="share-status" class="mut"></p>
+  <h3>People sharing now</h3>
+  <ul id="people-list"></ul>
+  <p id="people-empty" class="mut">No one else is sharing right now.</p>
+  <div class="row">
+    <button id="btn-admin" hidden>Manage users</button>
+    <button id="btn-logout">Sign out</button>
+  </div>
+</div>
+
+<div id="admin" hidden>
+  <button id="admin-close" aria-label="Close">×</button>
+  <h2>Manage users</h2>
+  <form id="create-form" autocomplete="off">
+    <h3>Create a user</h3>
+    <label>Username<input id="c-user" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. john.k" required></label>
+    <label>Display name<input id="c-name" placeholder="e.g. John Kila" required></label>
+    <label>Password<span class="pwrow"><input id="c-pass" minlength="8" required><button type="button" id="c-gen">Generate</button></span></label>
+    <label class="check"><input type="checkbox" id="c-admin"> Administrator</label>
+    <p id="create-msg" class="err" role="status"></p>
+    <button class="primary" type="submit">Create user</button>
+  </form>
+  <h3>Users</h3>
+  <ul id="user-list"></ul>
+</div>
+
+<button id="btn-install" hidden>Install app</button>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="vendor/maplibre-gl.js"></script>
+<script src="vendor/pmtiles.js"></script>
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vector-style.js"></script>
+<script src="app.js"></script>
+<script src="team.js"></script>
+</body>
+</html>

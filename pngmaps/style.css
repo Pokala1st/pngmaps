@@ -1,0 +1,76 @@
+:root{--g:#0b6b4f;--bg:#fff;--fg:#1c2a26;--mut:#5b6b66;--bd:#dfe6e3}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--fg)}
+#map{position:absolute;inset:0}
+button{font:inherit;cursor:pointer}
+#top{position:absolute;top:max(10px,env(safe-area-inset-top));left:10px;right:10px;max-width:460px;z-index:5}
+.searchbox{display:flex;background:var(--bg);border-radius:12px;box-shadow:0 2px 10px #0003;overflow:hidden}
+#q{flex:1;border:0;padding:13px 14px;font-size:16px;outline:none;min-width:0}
+#btn-saved{border:0;background:none;font-size:22px;padding:0 14px;color:#c58b00}
+#results{list-style:none;margin:6px 0 0;padding:0;background:var(--bg);border-radius:12px;box-shadow:0 2px 10px #0003;overflow:hidden}
+#results li{padding:11px 14px;border-bottom:1px solid var(--bd);cursor:pointer}
+#results li:last-child{border:0}
+#results li:hover,#results li:focus{background:#eef5f2}
+#results small,#saved-list small{display:block;color:var(--mut)}
+#sheet,#saved-panel{position:absolute;left:0;right:0;bottom:0;z-index:6;background:var(--bg);border-radius:16px 16px 0 0;box-shadow:0 -2px 14px #0003;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:62vh;overflow:auto}
+@media(min-width:700px){#sheet,#saved-panel{left:10px;right:auto;width:400px;bottom:10px;border-radius:14px}}
+#sheet h2,#saved-panel h2{margin:0 28px 2px 0;font-size:19px}
+#sheet p{margin:0 0 10px;color:var(--mut)}
+#sheet-close,#saved-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+#sheet-actions{display:flex;gap:8px;flex-wrap:wrap}
+#sheet-actions button,#btn-clear-route{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:9px 16px}
+#sheet-actions .primary{background:var(--g);border-color:var(--g);color:#fff}
+#route-info{margin-top:12px}
+#route-summary{font-weight:600;margin-bottom:6px}
+#route-steps{padding-left:20px;margin:0 0 10px;color:var(--fg)}
+#route-steps li{margin:4px 0}
+#saved-list{list-style:none;margin:8px 0 0;padding:0}
+#saved-list li{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+#saved-list button{border:0;background:none;color:#b3261e;font-size:14px}
+#saved-empty{color:var(--mut)}
+#offline{position:absolute;top:122px;left:50%;transform:translateX(-50%);background:#333;color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;z-index:7}
+#btn-install{position:absolute;right:10px;bottom:120px;z-index:5;border:0;background:var(--g);color:#fff;border-radius:999px;padding:10px 16px;box-shadow:0 2px 8px #0004}
+#toast{position:absolute;left:50%;top:74px;pointer-events:none;opacity:0;transform:translateX(-50%) translateY(-12px);background:#222;color:#fff;border-radius:10px;padding:10px 16px;z-index:9;transition:transform .25s,opacity .25s;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+[hidden]{display:none!important}
+.maplibregl-ctrl-top-right{top:64px}
+
+/* ---- accounts, people, admin ---- */
+#btn-account{border:0;background:none;font-size:20px;padding:0 12px 0 2px}
+#auth,#consent{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:#0b6b4f}
+#consent{background:#000a;z-index:21}
+.card{background:#fff;border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 8px 30px #0005;max-height:92vh;overflow:auto}
+.card h1{margin:0 0 6px;font-size:24px;color:var(--g)}
+.mut{color:var(--mut)}
+label{display:block;margin:10px 0 0;font-size:14px;color:var(--mut)}
+label input:not([type=checkbox]){display:block;width:100%;margin-top:4px;padding:11px 12px;border:1px solid var(--bd);border-radius:10px;font-size:16px;color:var(--fg)}
+.err{color:#b3261e;min-height:1.2em;margin:8px 0 4px;font-size:14px}
+button.primary{background:var(--g);color:#fff;border:0;border-radius:999px;padding:12px 18px;width:100%;font-weight:600}
+button.link{background:none;border:0;color:var(--g);padding:10px;width:100%;text-decoration:underline}
+#account,#admin{position:absolute;z-index:8;background:var(--bg);box-shadow:0 -2px 14px #0003;padding:16px 16px calc(16px + env(safe-area-inset-bottom));overflow:auto;left:0;right:0;bottom:0;max-height:78vh;border-radius:16px 16px 0 0}
+#admin{z-index:9;max-height:90vh}
+@media(min-width:700px){#account,#admin{left:auto;right:10px;bottom:10px;width:400px;border-radius:14px}}
+#account h2,#admin h2{margin:0 28px 0 0;font-size:19px}
+#account h3,#admin h3{margin:16px 0 6px;font-size:15px}
+#account-close,#admin-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+.switch{display:flex;align-items:center;gap:10px;font-size:16px;color:var(--fg);margin-top:10px}
+.switch input{width:22px;height:22px}
+.row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.row button,.ubtns button{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 14px}
+#people-list,#user-list{list-style:none;margin:0;padding:0}
+#people-list li{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd);cursor:pointer}
+#people-list small,#user-list small{display:block;color:var(--mut)}
+#user-list li{padding:10px 0;border-bottom:1px solid var(--bd)}
+.ubtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ubtns .danger{color:#b3261e}
+.badge{font-size:12px;background:#e6f2ee;color:var(--g);border-radius:999px;padding:1px 8px;margin-left:6px}
+.badge.off{background:#f6dcda;color:#b3261e}
+.pwrow{display:flex;gap:6px;margin-top:4px}
+.pwrow input{margin-top:0!important;flex:1}
+.pwrow button{border:1px solid var(--bd);background:#fff;border-radius:10px;padding:0 12px}
+label.check{display:flex;gap:8px;align-items:center;color:var(--fg)}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--g);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.person{display:flex;flex-direction:column;align-items:center;pointer-events:auto;cursor:pointer}
+.person .avatar{border:3px solid #fff;box-shadow:0 1px 6px #0006}
+.person .tag{background:#fff;border-radius:6px;padding:1px 6px;font-size:12px;font-weight:600;box-shadow:0 1px 4px #0004;margin-top:2px;white-space:nowrap}
+.person.old{opacity:.55}
