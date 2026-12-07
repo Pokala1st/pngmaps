@@ -313,6 +313,7 @@
     });
     $('people-empty').hidden = P.size > 0;
     if (trackFor) updateTrack();
+    renderAlerts();
   }
   function showPersonSheet(id) {
     const p = P.get(id); if (!p) return; const r = p.row;
@@ -388,6 +389,7 @@
     let bi = 0, bd = Infinity; t.route.coords.forEach((c, i) => { const d = A.dist(c, pos); if (d < bd) { bd = d; bi = i; } });
     const remaining = Math.max(0, t.route.total - t.route.cum[bi]);
     const arrived = A.dist(pos, t.dest) < 80;
+    p.offRoute = !arrived && bd > 200;
     if (!arrived && bd > 200 && Date.now() - t.lastReroute > 60000) reroute(p);
     const pct = arrived ? 100 : clamp(Math.round(((t.orig - remaining) / t.orig) * 100), 0, 99);
     const mps = recentSpeed(p) || (t.route.total / t.route.dur);
@@ -419,19 +421,27 @@
     const msg = $('create-msg'); msg.style.color = ''; msg.textContent = '';
     const username = $('c-user').value.trim().toLowerCase(), password = $('c-pass').value;
     try {
-      await api('create', { username, display_name: $('c-name').value, password, role: $('c-admin').checked ? 'admin' : 'user' });
+      await api('create', { username, display_name: $('c-name').value, password, role: $('c-admin').checked ? 'admin' : 'user', phone: $('c-phone').value, vehicle: $('c-vehicle').value, notes: $('c-notes').value, group_name: $('c-group').value });
       msg.style.color = '#0b6b4f';
       msg.textContent = 'Created. Give this person: username ' + username + ' and password ' + password + ' (write it down now; it is not shown again).';
-      $('c-user').value = ''; $('c-name').value = ''; $('c-admin').checked = false; $('c-pass').value = genPass();
+      $('c-user').value = ''; $('c-name').value = ''; $('c-phone').value = ''; $('c-vehicle').value = ''; $('c-notes').value = ''; $('c-group').value = ''; $('c-admin').checked = false; $('c-pass').value = genPass();
       await loadProfiles(); refreshUsers();
     } catch (err) { msg.textContent = err.message; }
   });
 
   async function refreshUsers() {
     const ul = $('user-list'); ul.textContent = 'Loading…';
-    let users;
-    try { users = (await api('list')).users; } catch (err) { ul.textContent = err.message; return; }
-    ul.innerHTML = '';
+    try { allUsers = (await api('list')).users; } catch (err) { ul.textContent = err.message; return; }
+    renderUsers();
+  }
+  let allUsers = [];
+  $('user-search').addEventListener('input', () => renderUsers());
+  function renderUsers() {
+    const ul = $('user-list'); ul.innerHTML = '';
+    const q = $('user-search').value.trim().toLowerCase();
+    const users = allUsers.filter((u) => !q || [u.display_name, u.username, u.phone, u.vehicle, u.group_name].some((v) => (v || '').toLowerCase().includes(q)));
+    $('group-opts').innerHTML = ''; [...new Set(allUsers.map((u) => u.group_name).filter(Boolean))].forEach((g) => { const o = document.createElement('option'); o.value = g; $('group-opts').appendChild(o); });
+    $('user-count').textContent = users.length + ' of ' + allUsers.length + ' users';
     users.forEach((u) => {
       const li = document.createElement('li');
       const top = document.createElement('div');
@@ -439,7 +449,12 @@
       const badge = document.createElement('span'); badge.className = 'badge' + (u.active ? '' : ' off'); badge.textContent = !u.active ? 'disabled' : u.role === 'admin' ? 'admin' : 'user';
       const sm = document.createElement('small'); sm.textContent = u.username + (me && u.id === me.id ? ' (you)' : '');
       top.append(b, badge, sm); li.appendChild(top);
-      if (!(me && u.id === me.id)) {
+      const extra = [u.group_name ? 'Group: ' + u.group_name : '', u.phone, u.vehicle].filter(Boolean).join(' · ');
+      if (extra) { const ex = document.createElement('small'); ex.className = 'ujoin'; ex.textContent = extra; li.appendChild(ex); }
+      const isMe = !!(me && u.id === me.id);
+      const edit = document.createElement('button'); edit.textContent = 'Edit'; edit.onclick = () => openEdit(u);
+      if (isMe) { const bx = document.createElement('div'); bx.className = 'ubtns'; bx.appendChild(edit); li.appendChild(bx); }
+      if (!isMe) {
         const btns = document.createElement('div'); btns.className = 'ubtns';
         const rt = document.createElement('button'); rt.textContent = 'Routes'; rt.onclick = () => openTrail(u.id, u.display_name);
         const reset = document.createElement('button'); reset.textContent = 'New password';
@@ -456,11 +471,43 @@
           if (!armed) { armed = true; del.textContent = 'Tap again to delete'; setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
           try { await api('delete', { user_id: u.id }); removePerson(u.id); renderPeople(); refreshUsers(); } catch (err) { A.toast(err.message); }
         };
-        btns.append(rt, reset, tog, del); li.appendChild(btns);
+        btns.append(edit, rt, reset, tog, del); li.appendChild(btns);
       }
       ul.appendChild(li);
     });
   }
+
+  // ---------- edit a user (administrators) ----------
+  let editing = null;
+  function openEdit(u) {
+    editing = u; const isMe = !!(me && u.id === me.id);
+    $('edit-title').textContent = 'Edit ' + u.display_name;
+    $('e-name').value = u.display_name; $('e-user').value = u.username;
+    $('e-phone').value = u.phone || ''; $('e-vehicle').value = u.vehicle || ''; $('e-notes').value = u.notes || ''; $('e-group').value = u.group_name || '';
+    $('e-role').value = u.role; $('e-active').checked = u.active;
+    $('e-role').disabled = isMe; $('e-active').disabled = isMe;       // you cannot demote or disable yourself
+    $('e-pass').value = ''; $('e-pass').type = 'password'; $('e-show').textContent = 'Show'; $('e-pw').open = false;
+    $('edit-msg').textContent = ''; $('edit-user').hidden = false;
+  }
+  const closeEdit = () => { $('edit-user').hidden = true; editing = null; };
+  $('edit-close').onclick = closeEdit; $('edit-cancel').onclick = closeEdit;
+  $('e-show').onclick = () => { const p = $('e-pass'); p.type = p.type === 'password' ? 'text' : 'password'; $('e-show').textContent = p.type === 'password' ? 'Show' : 'Hide'; };
+  $('edit-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); if (!editing) return;
+    const btn = $('edit-form').querySelector('button.primary'); btn.disabled = true; $('edit-msg').textContent = '';
+    const payload = {
+      user_id: editing.id, display_name: $('e-name').value, username: $('e-user').value.trim().toLowerCase(),
+      phone: $('e-phone').value, vehicle: $('e-vehicle').value, notes: $('e-notes').value, group_name: $('e-group').value
+    };
+    if (!$('e-role').disabled) { payload.role = $('e-role').value; payload.active = $('e-active').checked; }
+    if ($('e-pass').value) payload.password = $('e-pass').value;
+    try {
+      await api('update_user', payload);
+      if (me && editing.id === me.id) { me.display_name = payload.display_name.trim(); me.username = payload.username; $('acc-name').textContent = me.display_name; }
+      closeEdit(); A.toast('Saved'); await loadProfiles(); renderPeople(); refreshUsers();
+    } catch (err) { $('edit-msg').textContent = err.message; }
+    btn.disabled = false;
+  });
 
   // ---------- routes (trips) ----------
   let trailFor = null, trailMarkers = [], tripData = [];
@@ -562,4 +609,47 @@
     const { data } = await sb.auth.getSession();
     if (data.session) await enter(); else showLogin();
   })();
+
+  $('clean-btn').onclick = async () => {
+    const d = Number($('clean-days').value);
+    if (!confirm('Delete all saved route points older than ' + d + ' days? This cannot be undone.')) return;
+    try { const r = await api('cleanup_routes', { days: d }); A.toast('Cleared ' + r.deleted + ' old route points'); } catch (err) { A.toast(err.message); }
+  };
+  // ---------- change my own password ----------
+  $('pw-form').addEventListener('submit', async (e) => {
+    e.preventDefault(); const msg = $('pw-msg'); msg.textContent = '';
+    const o = $('pw-old').value, n = $('pw-new').value;
+    if (n !== $('pw-new2').value) { msg.textContent = 'The two new passwords do not match.'; return; }
+    if (n === o) { msg.textContent = 'Choose a password different from the current one.'; return; }
+    try {
+      const chk = await sb.auth.signInWithPassword({ email: me.username + '@users.pngmaps.app', password: o });
+      if (chk.error) { msg.textContent = 'Your current password is not correct.'; return; }
+      const up = await sb.auth.updateUser({ password: n });
+      if (up.error) { msg.textContent = up.error.message; return; }
+      ['pw-old', 'pw-new', 'pw-new2'].forEach((i) => { $(i).value = ''; });
+      $('pw-box').open = false; A.toast('Password changed');
+    } catch (err) { msg.textContent = err.message; }
+  });
+
+  // ---------- admin alerts: stopped sharing / off route ----------
+  const alertState = new Map(), alertDismissed = new Set();
+  function renderAlerts() {
+    const box = $('alerts');
+    if (!me || me.role !== 'admin') { box.hidden = true; return; }
+    const items = [];
+    P.forEach((p, id) => {
+      const mins = ageMin(p.row.updated_at);
+      if (mins >= 3 && mins <= STALE_HIDE_MIN && !alertDismissed.has(id + ':stop')) items.push({ k: id + ':stop', id, text: nameOf(id) + ' stopped sharing ' + Math.round(mins) + ' min ago' });
+      if (trackFor === id && p.offRoute && !alertDismissed.has(id + ':off')) items.push({ k: id + ':off', id, text: nameOf(id) + ' is off route' });
+    });
+    box.innerHTML = ''; box.hidden = !items.length;
+    items.forEach((a) => {
+      const d = document.createElement('div'); d.className = 'alert';
+      const s = document.createElement('span'); s.textContent = a.text;
+      const v = document.createElement('button'); v.textContent = 'View'; v.onclick = () => { const p = P.get(a.id); if (p && mapRef) mapRef.flyTo({ center: p.shown, zoom: 14 }); };
+      const x = document.createElement('button'); x.textContent = 'OK'; x.onclick = () => { alertDismissed.add(a.k); renderAlerts(); };
+      d.append(s, v, x); box.appendChild(d);
+    });
+  }
+  setInterval(renderAlerts, 15000);
 })();

@@ -26,6 +26,7 @@ Phones can then "Add to Home screen" / "Install app".
 
 ## Accounts and live locations
 - Backend: a free Supabase project named `pngmaps` (database, logins, live updates, one admin function).
+- Admins can edit any user (Manage users > Edit): name, username, phone, vehicle, notes (visible only to admins and that user), role and active status. A password is only set when creating a user or when you choose to type a new one; passwords can never be viewed. Safeguards: you cannot demote/disable/delete yourself or the last administrator.
 - Nobody can self-register. An administrator creates every account in the app: 👤 menu > Manage users.
 - First time only: open the app, tap "First-time setup (administrator)", enter the one-time setup code, and choose your admin username and password.
 - Signed-in users can share their live location; everyone signed in can see who is sharing (👤 menu and map markers). Sharing is opt-in, shown clearly, and can be switched off any time (the location is then deleted).
@@ -46,3 +47,9 @@ map download (PMTiles file cache), live traffic, businesses/reviews, Play Store 
 ## Honest limits
 OpenStreetMap coverage in PNG is incomplete: some roads and villages are missing, so routes can be wrong.
 Improving OSM locally directly improves this app. Public OSM tile and routing servers are for testing only.
+
+## Groups, password change, alerts, cleanup
+- Groups: admins set a Group name on each user (Edit). Users only see people in their own group (and admins see everyone). Users with no group see only themselves.
+- Everyone can change their own password (account panel > Change my password). Admin cannot view passwords; use Edit or New password to set one.
+- Admin user list has a search box. Admin map shows banners when someone stops sharing or goes off the tracked route.
+- Admin > Route history storage: clear route points older than 7/30/90 days (manual).

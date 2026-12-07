@@ -83,6 +83,7 @@
   </div>
 </div>
 
+<div id="alerts" hidden></div>
 <div id="account" hidden>
   <button id="account-close" aria-label="Close">×</button>
   <h2 id="acc-name"></h2>
@@ -93,6 +94,15 @@
   <ul id="people-list"></ul>
   <p id="people-empty" class="mut">No one else is sharing right now.</p>
   <button id="btn-delhist" class="link">Delete my saved route history</button>
+  <details id="pw-box"><summary>Change my password</summary>
+    <form id="pw-form" autocomplete="off">
+      <label>Current password<input id="pw-old" type="password" autocomplete="current-password" required></label>
+      <label>New password (8+ characters)<input id="pw-new" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+      <label>Repeat new password<input id="pw-new2" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></label>
+      <p id="pw-msg" class="err" role="status"></p>
+      <button class="primary" type="submit">Save new password</button>
+    </form>
+  </details>
   <div class="row">
     <button id="btn-admin" hidden>Manage users</button>
     <button id="btn-mytrips">My routes</button>
@@ -108,11 +118,20 @@
     <label>Username<input id="c-user" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. john.k" required></label>
     <label>Display name<input id="c-name" placeholder="e.g. John Kila" required></label>
     <label>Password<span class="pwrow"><input id="c-pass" minlength="8" required><button type="button" id="c-gen">Generate</button></span></label>
+    <label>Phone (optional)<input id="c-phone" type="tel" maxlength="30"></label>
+    <label>Vehicle / plate (optional)<input id="c-vehicle" maxlength="60"></label>
+    <label>Group (optional, people in the same group see each other)<input id="c-group" maxlength="40" list="group-opts" placeholder="e.g. Port Moresby drivers"></label>
+    <label>Notes (optional, only you can see these)<textarea id="c-notes" maxlength="500" rows="2"></textarea></label>
     <label class="check"><input type="checkbox" id="c-admin"> Administrator</label>
     <p id="create-msg" class="err" role="status"></p>
     <button class="primary" type="submit">Create user</button>
   </form>
+  <datalist id="group-opts"></datalist>
+  <h3>Route history storage</h3>
+  <div class="pwrow"><select id="clean-days"><option value="7">Older than 7 days</option><option value="30" selected>Older than 30 days</option><option value="90">Older than 90 days</option></select><button type="button" id="clean-btn">Clear old routes</button></div>
   <h3>Users</h3>
+  <input id="user-search" type="search" placeholder="Search name, username, phone or vehicle" autocapitalize="none">
+  <p id="user-count" class="mut"></p>
   <ul id="user-list"></ul>
 </div>
 
@@ -141,6 +160,31 @@
 </div>
 <div id="live-pill" hidden></div>
 <div id="sharing-bar" hidden>● Sharing your location live. Keep this screen open.</div>
+
+<div id="edit-user" hidden>
+  <div class="card">
+    <button id="edit-close" aria-label="Close" class="x">×</button>
+    <h1 id="edit-title">Edit user</h1>
+    <form id="edit-form" autocomplete="off">
+      <label>Display name<input id="e-name" maxlength="60" required></label>
+      <label>Username (used to sign in)<input id="e-user" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
+      <label>Phone<input id="e-phone" type="tel" maxlength="30"></label>
+      <label>Vehicle / plate<input id="e-vehicle" maxlength="60"></label>
+      <label>Group (optional, people in the same group see each other)<input id="e-group" maxlength="40" list="group-opts" placeholder="e.g. Port Moresby drivers"></label>
+    <label>Notes (only you can see these)<textarea id="e-notes" maxlength="500" rows="3"></textarea></label>
+      <label>Role<select id="e-role"><option value="user">User</option><option value="admin">Administrator</option></select></label>
+      <label class="check"><input type="checkbox" id="e-active"> Account is active (can sign in)</label>
+      <details id="e-pw">
+        <summary>Change password (optional)</summary>
+        <p class="mut">Passwords can't be viewed by anyone. Leave this empty to keep the current password.</p>
+        <span class="pwrow"><input id="e-pass" type="password" autocomplete="new-password" minlength="8" placeholder="New password"><button type="button" id="e-show">Show</button></span>
+      </details>
+      <p id="edit-msg" class="err" role="status"></p>
+      <button class="primary" type="submit">Save changes</button>
+      <button type="button" id="edit-cancel" class="link">Cancel</button>
+    </form>
+  </div>
+</div>
 
 <button id="btn-install" hidden>Install app</button>
 <div id="toast" role="status" aria-live="polite"></div>

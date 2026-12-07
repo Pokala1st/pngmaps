@@ -107,3 +107,19 @@ body.sharing .maplibregl-ctrl-top-right{top:100px}
 #track-bar{height:100%;width:0;background:var(--g);transition:width .6s}
 #track .row button{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 14px}
 #track .row button.on{background:var(--g);color:#fff;border-color:var(--g)}
+
+/* ---- edit user ---- */
+#edit-user{position:fixed;inset:0;z-index:22;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a}
+#edit-user .card{position:relative}
+#edit-user h1{font-size:20px;margin-right:30px}
+#edit-user .x{position:absolute;top:8px;right:12px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+label textarea,label select{display:block;width:100%;margin-top:4px;padding:10px 12px;border:1px solid var(--bd);border-radius:10px;font:inherit;font-size:16px;color:var(--fg);background:#fff}
+#e-pw{margin-top:12px}
+#e-pw summary{cursor:pointer;color:var(--g);font-weight:600}
+.ujoin{display:block;color:var(--mut);font-size:13px}
+
+#pw-box{margin:10px 0}#pw-box summary{cursor:pointer;font-weight:600;padding:8px 0}
+#user-search{width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin:4px 0;border:1px solid #ccc;border-radius:8px}
+#alerts{position:fixed;left:8px;right:8px;top:64px;z-index:30;display:flex;flex-direction:column;gap:6px}
+#alerts .alert{background:#b3261e;color:#fff;border-radius:10px;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center}
+#alerts .alert span{flex:1}#alerts .alert button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:6px;padding:4px 8px}
