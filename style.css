@@ -84,3 +84,26 @@ label.check{display:flex;gap:8px;align-items:center;color:var(--fg)}
 #trip-list li.on{background:#eef5f2}
 #trip-list small{display:block;color:var(--mut)}
 .pin{width:26px;height:26px;border-radius:50%;color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 1px 5px #0006}
+
+/* ---- live movement ---- */
+.person.live .avatar{border-color:#2e7d32;animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #2e7d3299}70%{box-shadow:0 0 0 14px #2e7d3300}100%{box-shadow:0 0 0 0 #2e7d3300}}
+.person.recent .avatar{border-color:#f9a825}
+.person.stale{opacity:.5}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:#999}
+.dot.live{background:#2e7d32}.dot.recent{background:#f9a825}
+#people-list button{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:6px 12px}
+#sharing-bar{position:fixed;top:0;left:0;right:0;z-index:12;background:#2e7d32;color:#fff;text-align:center;font-size:13px;padding:5px 8px;padding-top:calc(5px + env(safe-area-inset-top))}
+body.sharing #top{top:calc(36px + env(safe-area-inset-top))}
+body.sharing .maplibregl-ctrl-top-right{top:100px}
+#live-pill{position:absolute;left:10px;bottom:34px;z-index:4;background:#fffd;border-radius:999px;padding:3px 10px;font-size:12px;color:var(--mut);box-shadow:0 1px 4px #0003}
+#live-pill.on{color:#2e7d32}
+#track{position:absolute;z-index:9;background:var(--bg);box-shadow:0 -2px 14px #0003;padding:14px 16px calc(14px + env(safe-area-inset-bottom));left:0;right:0;bottom:0;border-radius:16px 16px 0 0}
+@media(min-width:700px){#track{left:auto;right:10px;bottom:10px;width:400px;border-radius:14px}}
+#track h2{margin:0 28px 0 0;font-size:18px}
+#track-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+#track p{margin:4px 0}
+.bar{height:12px;background:#e3ebe8;border-radius:7px;overflow:hidden;margin-top:8px}
+#track-bar{height:100%;width:0;background:var(--g);transition:width .6s}
+#track .row button{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 14px}
+#track .row button.on{background:var(--g);color:#fff;border-color:var(--g)}

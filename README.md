@@ -31,6 +31,7 @@ Phones can then "Add to Home screen" / "Install app".
 - Signed-in users can share their live location; everyone signed in can see who is sharing (👤 menu and map markers). Sharing is opt-in, shown clearly, and can be switched off any time (the location is then deleted).
 - A phone browser can only send its location while the app is open and the screen is on (the app asks the phone to keep the screen awake while sharing). Continuous background tracking needs a native app.
 - People not updated for 30 minutes disappear from the map.
+- Live movement (admin): people glide smoothly between updates and leave a coloured trail; each shows Live / minutes ago / last seen. Tap a person (or 👤 > Track) to see status and speed, set a destination, and see the planned road, % done and ETA; the map can follow them. A safety refresh runs every 10 seconds if the live connection drops. Sharing phones also send a heartbeat every 30 s so a stopped person still shows Live.
 - Route history: while sharing, a point is saved every 25 m moved (or each minute). The administrator can view any user's trips for a chosen day (Manage users > Routes), shown from A (start) to B (end). Users can see their own (👤 > My routes) and delete them. Users are told this in the consent screen. Nothing is deleted automatically yet.
 
 ## What works in v1

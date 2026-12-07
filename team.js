@@ -4,13 +4,10 @@
   const cfg = window.PNGMAPS_CONFIG, A = window.PNGApp, $ = (id) => document.getElementById(id);
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true } });
   const emailFor = (u) => String(u).trim().toLowerCase() + '@users.pngmaps.app';
-  const STALE_MIN = 30, OLD_MIN = 5;
 
   let me = null;                       // { id, username, display_name, role }
   const profiles = new Map();          // id -> profile
-  const people = new Map();            // id -> location row (other people only)
-  const markers = new Map();           // id -> maplibre marker
-  let channel = null, watchId = null, lastSent = null, lastPoint = null, wakeLock = null, tick = null;
+  let channel = null, watchId = null, lastSent = null, lastPoint = null, lastKnown = null, hbTimer = null, hiddenAt = 0, wakeLock = null, tick = null;
 
   // ---------- server function ----------
   async function api(action, payload) {
@@ -92,7 +89,7 @@
     await A.mapReady;
     await loadPeople();
     subscribe();
-    clearInterval(tick); tick = setInterval(renderPeople, 30000);
+    clearInterval(tick); tick = setInterval(renderPeople, 5000); setPill();
     // location sharing: ask once, then remember the choice
     const share = lsGet(key('share2'));
     if (share === null) $('consent').hidden = false;
@@ -103,10 +100,10 @@
   async function leave() {
     await stopSharing(true);
     if (channel) { sb.removeChannel(channel); channel = null; }
-    clearInterval(tick);
-    people.clear(); renderPeople();
+    clearInterval(tick); clearInterval(pollTimer); liveConn = false;
+    [...P.keys()].forEach(removePerson); closeTrack(); renderPeople();
     $('trail').hidden = true; trailFor = null; clearTrail();
-    me = null; $('account').hidden = true; $('admin').hidden = true;
+    me = null; setPill(); $('sharing-bar').hidden = true; document.body.classList.remove('sharing'); $('account').hidden = true; $('admin').hidden = true;
     showLogin();
   }
   $('btn-logout').onclick = async () => { await leave(); await sb.auth.signOut(); };
@@ -122,6 +119,7 @@
     $('share-toggle').checked = on;
     $('share-status').textContent = on ? 'Others can see where you are while this app is open.' : 'Your location is private. Nobody can see where you are.';
     $('btn-account').style.filter = on ? 'none' : 'grayscale(1)';
+    $('sharing-bar').hidden = !on; document.body.classList.toggle('sharing', on);
   }
   async function setSharing(on, announce) {
     if (on) { startSharing(); if (announce) A.toast('Sharing your location'); }
@@ -136,21 +134,36 @@
       if (err.code === 1) stopSharing(true).then(refreshShareUi);
     }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
     keepAwake();
+    clearInterval(hbTimer); hbTimer = setInterval(heartbeat, 30000);
   }
   async function stopSharing(removeRow) {
     if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-    lastSent = null; lastPoint = null;
+    lastSent = null; lastPoint = null; lastKnown = null; clearInterval(hbTimer);
     try { if (wakeLock) { await wakeLock.release(); wakeLock = null; } } catch (e) { /* ignore */ }
     if (removeRow && me) await sb.from('locations').delete().eq('user_id', me.id);
+  }
+  // While sharing, send the last known position every 30 s so "Live" stays accurate when stopped.
+  async function heartbeat() {
+    if (!me || !lastKnown || document.visibilityState === 'hidden') return;
+    if (lastSent && Date.now() - lastSent.t < 25000) return;
+    const c = lastKnown, num = (v) => (Number.isFinite(v) ? v : null);
+    lastSent = { t: Date.now(), pt: [c.longitude, c.latitude] };
+    await sb.from('locations').upsert({ user_id: me.id, lat: c.latitude, lon: c.longitude, accuracy: num(c.accuracy), heading: num(c.heading), speed: 0, updated_at: new Date().toISOString() });
   }
   async function keepAwake() {
     try { if ('wakeLock' in navigator && watchId !== null && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) { /* not supported */ }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (me) loadPeople(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+    keepAwake(); if (me) loadPeople();
+    if (watchId !== null && hiddenAt && Date.now() - hiddenAt > 60000) A.toast('Sharing pauses while the app is in the background. Keep this screen open to keep sharing.');
+    hiddenAt = 0; heartbeat();
+  });
 
   async function onPos(p) {
     if (!me) return;
     const c = p.coords, now = Date.now(), pt = [c.longitude, c.latitude];
+    lastKnown = c;
     if (lastSent && (now - lastSent.t < 4000 || (now - lastSent.t < 20000 && A.dist(pt, lastSent.pt) < 15))) return;
     lastSent = { t: now, pt };
     const num = (v) => (Number.isFinite(v) ? v : null);
@@ -165,68 +178,231 @@
     }
   }
 
-  // ---------- people on the map ----------
+  // ---------- people on the map (live) ----------
+  const STALE_HIDE_MIN = 720, LIVE_SEC = 75;
+  const PALETTE = ['#e91e63', '#3f51b5', '#009688', '#ff9800', '#795548', '#9c27b0', '#607d8b', '#4caf50'];
+  const colorOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const P = new Map();                 // id -> { id, row, marker, shown:[lng,lat], trail:[[lng,lat]], anim }
+  let mapRef = null, followId = null, liveConn = false, pollTimer = null;
+  const backfilled = new Set();
+  A.mapReady.then((m) => { mapRef = m; });
+
   async function loadProfiles() {
     const { data } = await sb.from('profiles').select('id, username, display_name, role, active');
     profiles.clear(); (data || []).forEach((p) => profiles.set(p.id, p));
   }
+  function statusOf(row) {
+    const s = (Date.now() - new Date(row.updated_at).getTime()) / 1000;
+    if (s <= LIVE_SEC) return { cls: 'live', text: 'Live' };
+    const m = Math.round(s / 60);
+    return m < 5 ? { cls: 'recent', text: m + ' min ago' } : { cls: 'stale', text: 'Last seen ' + ago(row.updated_at) };
+  }
+  const speedKmh = (row) => (row.speed && row.speed > 1 ? Math.round(row.speed * 3.6) : 0);
+
+  function ensureTrailLayer(map) {
+    if (map.getSource('live-trails')) return;
+    map.addSource('live-trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    map.addLayer({ id: 'live-trails-line', type: 'line', source: 'live-trails', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.85 } });
+  }
+  function drawTrails() {
+    if (!mapRef) return;
+    ensureTrailLayer(mapRef);
+    const feats = [];
+    P.forEach((p, id) => { if (p.trail.length >= 2) feats.push({ type: 'Feature', properties: { color: colorOf(id) }, geometry: { type: 'LineString', coordinates: p.trail } }); });
+    mapRef.getSource('live-trails').setData({ type: 'FeatureCollection', features: feats });
+  }
+
+  function glide(p, to, ms) {
+    if (p.anim) cancelAnimationFrame(p.anim);
+    const from = p.shown.slice(), t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      p.shown = [from[0] + (to[0] - from[0]) * e, from[1] + (to[1] - from[1]) * e];
+      p.marker.setLngLat(p.shown);
+      if (followId === p.id && mapRef) mapRef.jumpTo({ center: p.shown });
+      p.anim = k < 1 ? requestAnimationFrame(step) : null;
+    };
+    p.anim = requestAnimationFrame(step);
+  }
+  function makeMarker(p) {
+    const el = document.createElement('div'); el.className = 'person';
+    const av = document.createElement('div'); av.className = 'avatar'; av.style.background = colorOf(p.id);
+    const tag = document.createElement('div'); tag.className = 'tag';
+    el.append(av, tag);
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); if (me && me.role === 'admin') openTrack(p.id); else showPersonSheet(p.id); });
+    p.marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(p.shown).addTo(mapRef);
+  }
+  function paintMarker(p) {
+    const el = p.marker.getElement(), st = statusOf(p.row), k = speedKmh(p.row);
+    el.classList.remove('live', 'recent', 'stale'); el.classList.add(st.cls);
+    el.children[0].textContent = initials(nameOf(p.id));
+    el.children[1].textContent = nameOf(p.id) + (st.cls === 'live' ? (k ? ' · ' + k + ' km/h' : '') : ' · ' + st.text.toLowerCase());
+  }
+  function applyRow(row) {
+    if (!me || !mapRef || row.user_id === me.id) return;
+    const id = row.user_id, pos = [row.lon, row.lat];
+    let p = P.get(id);
+    if (!p) { p = { id, row, marker: null, shown: pos, trail: [pos], anim: null }; P.set(id, p); makeMarker(p); }
+    else {
+      if (new Date(row.updated_at) < new Date(p.row.updated_at)) return;
+      const lastUpdate = new Date(p.row.updated_at).getTime(), moved = A.dist(p.shown, pos);
+      p.row = row;
+      if (A.dist(p.trail[p.trail.length - 1], pos) >= 5) { p.trail.push(pos); if (p.trail.length > 300) p.trail.shift(); }
+      if (moved > 2000) { p.shown = pos; p.marker.setLngLat(pos); }
+      else if (moved > 1) glide(p, pos, clamp((new Date(row.updated_at).getTime() - lastUpdate) * 0.9, 1000, 6000));
+    }
+    paintMarker(p);
+  }
+  function removePerson(id) {
+    const p = P.get(id); if (!p) return;
+    if (p.anim) cancelAnimationFrame(p.anim);
+    p.marker.remove(); P.delete(id); backfilled.delete(id);
+    if (followId === id) followId = null;
+  }
+  async function backfillTrails() {                      // administrators: show the last 45 minutes of each trail
+    if (!me || me.role !== 'admin') return;
+    const ids = [...P.keys()].filter((id) => !backfilled.has(id)); if (!ids.length) return;
+    ids.forEach((id) => backfilled.add(id));
+    const since = new Date(Date.now() - 45 * 60000).toISOString();
+    const { data } = await sb.from('location_points').select('user_id, lat, lon, recorded_at').in('user_id', ids).gte('recorded_at', since).order('recorded_at').limit(1000);
+    (data || []).forEach((r) => { const p = P.get(r.user_id); if (p) { p.trail.splice(p.trail.length - 1, 0, [r.lon, r.lat]); } });
+    drawTrails();
+  }
   async function loadPeople() {
+    if (!me || document.visibilityState === 'hidden') return;
     const { data, error } = await sb.from('locations').select('*');
     if (error) return;
-    people.clear(); (data || []).forEach((r) => { if (me && r.user_id !== me.id) people.set(r.user_id, r); });
-    renderPeople();
+    const seen = new Set();
+    (data || []).forEach((r) => { if (r.user_id !== me.id) { seen.add(r.user_id); if (!profiles.has(r.user_id)) profiles.set(r.user_id, { id: r.user_id, display_name: 'Someone' }); applyRow(r); } });
+    [...P.keys()].forEach((id) => { if (!seen.has(id)) removePerson(id); });
+    backfillTrails(); renderPeople();
+  }
+  function setPill() {
+    const el = $('live-pill'); el.hidden = !me;
+    el.textContent = liveConn ? '● Live updates' : '↻ Refreshing every 10 s'; el.classList.toggle('on', liveConn);
   }
   function subscribe() {
     if (channel) sb.removeChannel(channel);
     channel = sb.channel('locations-live').on('postgres_changes', { event: '*', schema: 'public', table: 'locations' }, async (pl) => {
-      if (pl.eventType === 'DELETE') { people.delete(pl.old.user_id); }
-      else if (me && pl.new.user_id !== me.id) {
+      if (pl.eventType === 'DELETE') removePerson(pl.old.user_id);
+      else if (pl.new.user_id !== (me && me.id)) {
         if (!profiles.has(pl.new.user_id)) await loadProfiles();
-        people.set(pl.new.user_id, pl.new);
+        applyRow(pl.new); backfillTrails();
       }
       renderPeople();
-    }).subscribe();
+    }).subscribe((status) => { liveConn = status === 'SUBSCRIBED'; setPill(); });
+    clearInterval(pollTimer); pollTimer = setInterval(loadPeople, 10000);   // safety refresh if the live connection drops
   }
   function renderPeople() {
-    A.mapReady.then((map) => {
-      const live = [];
-      people.forEach((r, id) => { if (ageMin(r.updated_at) <= STALE_MIN) live.push([id, r]); });
-      const liveIds = new Set(live.map((x) => x[0]));
-      markers.forEach((m, id) => { if (!liveIds.has(id)) { m.remove(); markers.delete(id); } });
-      live.forEach(([id, r]) => {
-        let m = markers.get(id);
-        if (!m) {
-          const el = document.createElement('div'); el.className = 'person';
-          const av = document.createElement('div'); av.className = 'avatar'; const tag = document.createElement('div'); tag.className = 'tag';
-          el.append(av, tag);
-          el.addEventListener('click', (ev) => { ev.stopPropagation(); showPersonSheet(id); });
-          m = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([r.lon, r.lat]).addTo(map);
-          markers.set(id, m);
-        }
-        m.setLngLat([r.lon, r.lat]);
-        const el = m.getElement();
-        el.classList.toggle('old', ageMin(r.updated_at) > OLD_MIN);
-        el.children[0].textContent = initials(nameOf(id)); el.children[1].textContent = nameOf(id);
-      });
-      // list in the account panel
-      const ul = $('people-list'); ul.innerHTML = '';
-      live.sort((a, b) => new Date(b[1].updated_at) - new Date(a[1].updated_at)).forEach(([id, r]) => {
-        const li = document.createElement('li');
-        const av = document.createElement('div'); av.className = 'avatar'; av.textContent = initials(nameOf(id));
-        const t = document.createElement('div'); const b = document.createElement('b'); b.textContent = nameOf(id);
-        const s = document.createElement('small'); s.textContent = 'Updated ' + ago(r.updated_at);
-        t.append(b, s); li.append(av, t);
-        li.onclick = () => { $('account').hidden = true; map.flyTo({ center: [r.lon, r.lat], zoom: Math.max(map.getZoom(), 14) }); };
-        ul.appendChild(li);
-      });
-      $('people-empty').hidden = live.length > 0;
+    if (!mapRef) { A.mapReady.then(renderPeople); return; }
+    P.forEach((p, id) => { if (ageMin(p.row.updated_at) > STALE_HIDE_MIN) removePerson(id); else paintMarker(p); });
+    drawTrails();
+    const ul = $('people-list'); ul.innerHTML = '';
+    [...P.values()].sort((a, b) => new Date(b.row.updated_at) - new Date(a.row.updated_at)).forEach((p) => {
+      const st = statusOf(p.row), li = document.createElement('li');
+      const av = document.createElement('div'); av.className = 'avatar'; av.style.background = colorOf(p.id); av.textContent = initials(nameOf(p.id));
+      const t = document.createElement('div'); t.style.flex = '1';
+      const b = document.createElement('b'); b.textContent = nameOf(p.id);
+      const s = document.createElement('small'); const dot = document.createElement('span'); dot.className = 'dot ' + st.cls;
+      s.append(dot, document.createTextNode(st.text + (speedKmh(p.row) ? ' · ' + speedKmh(p.row) + ' km/h' : '')));
+      t.append(b, s); li.append(av, t);
+      if (me && me.role === 'admin') { const tb = document.createElement('button'); tb.textContent = 'Track'; tb.onclick = (e) => { e.stopPropagation(); openTrack(p.id); }; li.appendChild(tb); }
+      li.onclick = () => { $('account').hidden = true; mapRef.flyTo({ center: p.shown, zoom: Math.max(mapRef.getZoom(), 14) }); };
+      ul.appendChild(li);
     });
+    $('people-empty').hidden = P.size > 0;
+    if (trackFor) updateTrack();
   }
   function showPersonSheet(id) {
-    const r = people.get(id); if (!r) return;
-    const note = ' · updated ' + ago(r.updated_at) + (r.accuracy ? ' · accurate to about ' + Math.round(r.accuracy) + ' m' : '');
-    A.selectPoint([r.lon, r.lat], nameOf(id), r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + note);
+    const p = P.get(id); if (!p) return; const r = p.row;
+    A.selectPoint([r.lon, r.lat], nameOf(id), r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) + ' · ' + statusOf(r).text + (r.accuracy ? ' · accurate to about ' + Math.round(r.accuracy) + ' m' : ''));
   }
+
+  // ---------- trip tracking (administrators): destination, route, % done, ETA ----------
+  let trackFor = null, destMarker = null;
+  const hmm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+  async function fetchRoute(from, to) {
+    const r = await fetch(cfg.routingUrl + '/' + from.join(',') + ';' + to.join(',') + '?overview=full&geometries=geojson');
+    if (!r.ok) throw new Error('routing');
+    const j = await r.json(); if (!j.routes || !j.routes.length) throw new Error('none');
+    const c = j.routes[0].geometry.coordinates, cum = [0];
+    for (let i = 1; i < c.length; i++) cum.push(cum[i - 1] + A.dist(c[i - 1], c[i]));
+    return { coords: c, cum, total: cum[cum.length - 1] || j.routes[0].distance, dur: j.routes[0].duration };
+  }
+  function drawPlan(route) {
+    if (!mapRef) return;
+    if (!mapRef.getSource('plan-route')) {
+      mapRef.addSource('plan-route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      mapRef.addLayer({ id: 'plan-route-line', type: 'line', source: 'plan-route', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#7b1fa2', 'line-width': 5, 'line-dasharray': [2, 1.5], 'line-opacity': 0.85 } }, mapRef.getLayer('live-trails-line') ? 'live-trails-line' : undefined);
+    }
+    mapRef.getSource('plan-route').setData(route ? { type: 'Feature', geometry: { type: 'LineString', coordinates: route.coords } } : { type: 'FeatureCollection', features: [] });
+  }
+  function openTrack(id) {
+    trackFor = { id, dest: null, destName: '', route: null, orig: 0, lastReroute: 0, busy: false };
+    $('track').hidden = false; $('account').hidden = true; $('sheet').hidden = true; $('trail').hidden = true;
+    const p = P.get(id); if (p && mapRef) mapRef.flyTo({ center: p.shown, zoom: Math.max(mapRef.getZoom(), 13) });
+    drawPlan(null); if (destMarker) { destMarker.remove(); destMarker = null; }
+    $('track-follow').classList.toggle('on', followId === id);
+    updateTrack();
+  }
+  function closeTrack() {
+    $('track').hidden = true; trackFor = null; followId = null; $('track-follow').classList.remove('on');
+    drawPlan(null); if (destMarker) { destMarker.remove(); destMarker = null; }
+  }
+  async function setDestination(ll, name) {
+    if (!trackFor) return;
+    const p = P.get(trackFor.id); if (!p) { A.toast('That person is not sharing right now.'); return; }
+    trackFor.dest = ll; trackFor.destName = name || 'Destination';
+    if (destMarker) destMarker.remove();
+    const el = document.createElement('div'); el.className = 'pin'; el.style.background = '#7b1fa2'; el.textContent = 'B'; el.title = trackFor.destName;
+    destMarker = new maplibregl.Marker({ element: el }).setLngLat(ll).addTo(mapRef);
+    A.toast('Finding the road to ' + trackFor.destName + '…');
+    try {
+      const route = await fetchRoute([p.row.lon, p.row.lat], ll);
+      trackFor.route = route; trackFor.orig = route.total; trackFor.lastReroute = Date.now(); drawPlan(route);
+      const b = route.coords.reduce((bb, c) => bb.extend(c), new maplibregl.LngLatBounds(route.coords[0], route.coords[0]));
+      mapRef.fitBounds(b, { padding: { top: 90, bottom: Math.round(innerHeight * 0.45), left: 40, right: 40 }, maxZoom: 15 });
+    } catch (e) { A.toast('Could not find a road route. Check your internet.'); }
+    updateTrack();
+  }
+  async function reroute(p) {
+    if (trackFor.busy) return; trackFor.busy = true; trackFor.lastReroute = Date.now();
+    try { const route = await fetchRoute([p.row.lon, p.row.lat], trackFor.dest); trackFor.route = route; drawPlan(route); } catch (e) { /* keep old route */ }
+    trackFor.busy = false;
+  }
+  function recentSpeed(p) {                                   // metres per second
+    if (p.row.speed && p.row.speed > 1) return p.row.speed;
+    return null;
+  }
+  function updateTrack() {
+    if (!trackFor) return;
+    const p = P.get(trackFor.id), t = trackFor;
+    $('track-title').textContent = nameOf(t.id);
+    if (!p) { $('track-status').textContent = 'Not sharing their location right now.'; $('track-prog').hidden = true; return; }
+    const st = statusOf(p.row), k = speedKmh(p.row);
+    $('track-status').textContent = st.text + (k ? ' · ' + k + ' km/h' : st.cls === 'live' ? ' · stopped' : '') + ' · ' + p.row.lat.toFixed(4) + ', ' + p.row.lon.toFixed(4);
+    $('track-dest').textContent = t.dest ? 'Change destination' : 'Set destination';
+    if (!t.route) { $('track-prog').hidden = true; return; }
+    const pos = [p.row.lon, p.row.lat];
+    let bi = 0, bd = Infinity; t.route.coords.forEach((c, i) => { const d = A.dist(c, pos); if (d < bd) { bd = d; bi = i; } });
+    const remaining = Math.max(0, t.route.total - t.route.cum[bi]);
+    const arrived = A.dist(pos, t.dest) < 80;
+    if (!arrived && bd > 200 && Date.now() - t.lastReroute > 60000) reroute(p);
+    const pct = arrived ? 100 : clamp(Math.round(((t.orig - remaining) / t.orig) * 100), 0, 99);
+    const mps = recentSpeed(p) || (t.route.total / t.route.dur);
+    const eta = new Date(Date.now() + (remaining / Math.max(mps, 1)) * 1000);
+    $('track-prog').hidden = false; $('track-bar').style.width = pct + '%';
+    $('track-stats').textContent = (t.destName ? 'To ' + t.destName + ' · ' : '') + (arrived ? 'Arrived' : A.fmtDist(remaining) + ' left · ETA ' + hmm(eta)) + ' · ' + pct + '% done' + (!arrived && bd > 200 ? ' · off the planned route, updating' : '');
+  }
+  $('track-close').onclick = closeTrack;
+  $('track-dest').onclick = () => { if (trackFor) A.pick((ll, title) => setDestination(ll, title)); };
+  $('track-follow').onclick = () => {
+    if (!trackFor) return; followId = followId === trackFor.id ? null : trackFor.id;
+    $('track-follow').classList.toggle('on', followId === trackFor.id);
+    const p = P.get(trackFor.id); if (followId && p && mapRef) mapRef.jumpTo({ center: p.shown });
+  };
+  $('track-trips').onclick = () => { if (trackFor) { const id = trackFor.id, n = nameOf(id); closeTrack(); openTrail(id, n); } };
 
   // ---------- account panel ----------
   $('btn-account').onclick = () => { if (!me) return showLogin(); $('account').hidden = !$('account').hidden; $('saved-panel').hidden = true; renderPeople(); };
@@ -278,7 +454,7 @@
         let armed = false;
         del.onclick = async () => {
           if (!armed) { armed = true; del.textContent = 'Tap again to delete'; setTimeout(() => { armed = false; del.textContent = 'Delete'; }, 4000); return; }
-          try { await api('delete', { user_id: u.id }); people.delete(u.id); renderPeople(); refreshUsers(); } catch (err) { A.toast(err.message); }
+          try { await api('delete', { user_id: u.id }); removePerson(u.id); renderPeople(); refreshUsers(); } catch (err) { A.toast(err.message); }
         };
         btns.append(rt, reset, tog, del); li.appendChild(btns);
       }
@@ -325,7 +501,6 @@
       return { pts: pts2, dist, start: pts2[0].recorded_at, end: pts2[pts2.length - 1].recorded_at };
     }).filter((t) => t.dist >= 150);
   }
-  let mapRef = null; A.mapReady.then((m) => { mapRef = m; });
   function clearTrail() {
     trailMarkers.forEach((m) => m.remove()); trailMarkers = [];
     const s = mapRef && mapRef.getSource('trail'); if (s) s.setData({ type: 'FeatureCollection', features: [] });

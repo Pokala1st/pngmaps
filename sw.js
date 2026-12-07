@@ -1,5 +1,5 @@
 // Offline support: app files are cached; map tiles are cached as you browse.
-const APP = 'pngmaps-app-v4', TILES = 'pngmaps-tiles-v1', MAX_TILES = 3000;
+const APP = 'pngmaps-app-v5', TILES = 'pngmaps-tiles-v1', MAX_TILES = 3000;
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'vector-style.js', 'team.js', 'config.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'vendor/pmtiles.js', 'vendor/supabase.js', 'data/places.json'];
 

@@ -80,7 +80,9 @@
 
   // ---------- selection sheet ----------
   const sheet = $('sheet');
+  let pickCb = null;
   function selectPoint(ll, title, sub, zoomTo) {
+    if (pickCb) { const cb = pickCb; pickCb = null; if (marker) { marker.remove(); marker = null; } cb(ll, title); return; }
     selected = { ll, title: title || 'Dropped pin', sub: sub || coordText(ll) };
     if (!title) {
       const n = nearestPlace(ll, 8000);
@@ -243,6 +245,6 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  window.PNGApp = { toast, esc, dist: haversine, fmtDist, mapReady, selectPoint: (ll, t, s) => selectPoint(ll, t, s, false) };
+  window.PNGApp = { toast, esc, dist: haversine, fmtDist, mapReady, selectPoint: (ll, t, s) => selectPoint(ll, t, s, false), pick: (cb) => { pickCb = cb; toast('Search for a place, or tap the map, to choose the destination'); } };
   loadPlaces().then(init);
 })();
